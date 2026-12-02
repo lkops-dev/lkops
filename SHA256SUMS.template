@@ -1,0 +1,4 @@
+# Replace with real sha256sum outputs during release publishing to dl.lkctl.com
+# <sha256_hex>  taskflux-edge-linux-x86_64
+# <sha256_hex>  taskflux-edge-linux-aarch64
+# <sha256_hex>  lingkong-pad-arm64-v8a.apk
