@@ -18,7 +18,7 @@ curl -fsSL https://dl.lkctl.com/install.sh | sh
 指定版本号安装：
 
 ```bash
-curl -fsSL https://dl.lkctl.com/install.sh | LKCTL_VERSION=0.5.144 sh
+curl -fsSL https://dl.lkctl.com/install.sh | LKCTL_VERSION=0.5.145 sh
 ```
 
 ## 2. 三种接入模式
