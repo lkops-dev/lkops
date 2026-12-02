@@ -1,6 +1,6 @@
 #!/bin/sh
 # LKOps (灵控 · lkctl.com) Linux Edge Runtime White-Box Installer
-# 特性：强制 HTTPS TLSv1.2+ | 强制 SHA-256 校验 | 非特权 ~/.local/bin 原子替换 | 自动挂载 lkctl 别名
+# 特性：强制 HTTPS TLSv1.2+ | 单一 release.json 指针解析 | 强制 SHA-256 校验 | 非特权原子安装
 set -eu
 
 LKCTL_DL_BASE="${LKCTL_DL_BASE:-${LKOPS_DL_BASE:-https://dl.lkctl.com}}"
@@ -28,7 +28,7 @@ while [ "$#" -gt 0 ]; do
             [ "$#" -ge 2 ] || err "--org 缺少组织编码参数"
             LKCTL_ORG="$2"; shift 2 ;;
         --org=*)
-            LKCTL_ORG="${1#*=}"; shift ;;
+            LKCTL_ORG="$1"; LKCTL_ORG="${LKCTL_ORG#*=}"; shift ;;
         --pair)
             RUN_PAIR=1; shift ;;
         -h|--help)
@@ -63,19 +63,25 @@ case "$ARCH_RAW" in
     *)              err "暂不支持的 CPU 架构: $ARCH_RAW" ;;
 esac
 
-if [ "$LKCTL_VERSION" = "latest" ]; then
-    RELEASE_PATH="releases/latest"
-else
-    RELEASE_PATH="releases/v${LKCTL_VERSION#v}"
-fi
-
-ARTIFACT="taskflux-edge-${PLATFORM}"
-BIN_URL="${LKCTL_DL_BASE%/}/${RELEASE_PATH}/${ARTIFACT}"
-SUM_URL="${LKCTL_DL_BASE%/}/${RELEASE_PATH}/SHA256SUMS"
-
 TMP_DIR="$(mktemp -d)"
 cleanup() { rm -rf "$TMP_DIR"; }
 trap cleanup EXIT INT TERM
+
+ARTIFACT="taskflux-edge-${PLATFORM}"
+
+if [ "$LKCTL_VERSION" = "latest" ]; then
+    POINTER_URL="${LKCTL_DL_BASE%/}/releases/latest/release.json"
+    curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "${TMP_DIR}/release.json" "$POINTER_URL"
+    RESOLVED_VER="$(tr -d '\r\n ' < "${TMP_DIR}/release.json" | sed -n 's/.*"edge_version":"\([0-9][0-9A-Za-z._-]*\)".*/\1/p')"
+    printf '%s' "$RESOLVED_VER" | grep -Eq '^[0-9]+(\.[0-9]+){2,3}(-[A-Za-z0-9._-]+)?$' || err "无法从 ${POINTER_URL} 解析合法 edge_version"
+    RELEASE_PATH="releases/v${RESOLVED_VER}"
+else
+    printf '%s' "$LKCTL_VERSION" | grep -Eq '^v?[0-9]+(\.[0-9]+){2,3}(-[A-Za-z0-9._-]+)?$' || err "非法版本号: $LKCTL_VERSION"
+    RELEASE_PATH="releases/v${LKCTL_VERSION#v}"
+fi
+
+BIN_URL="${LKCTL_DL_BASE%/}/${RELEASE_PATH}/${ARTIFACT}"
+SUM_URL="${LKCTL_DL_BASE%/}/${RELEASE_PATH}/SHA256SUMS"
 
 log "平台: ${PLATFORM} | 下载源: ${LKCTL_DL_BASE}/${RELEASE_PATH}"
 curl -fL --proto '=https' --tlsv1.2 --retry 3 -o "${TMP_DIR}/${ARTIFACT}" "$BIN_URL"
